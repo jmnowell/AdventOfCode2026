@@ -7,10 +7,20 @@ import "core:strconv"
 import "../helpers"
 
 MAX_LINES : int : 2
+Entry :: struct { key: int, value: int }
+entry_ascending_sort :: proc(a, b: Entry) -> bool {
+	return a.value > b.value
+}
 
-create_product :: proc(reader: ^helpers.AOCFileReader) -> (int, bool) {
+entry_descending_sort :: proc(a, b: Entry) -> bool {
+	return a.value < b.value
+}
+
+create_product :: proc(reader: ^helpers.AOCFileReader, asc: bool = true) -> (int, bool) {
 	histogram := make(map[int]int)
 	defer delete(histogram)
+	sort_func: proc(a, b: Entry) -> bool
+	sort_func = asc ? entry_ascending_sort : entry_descending_sort
 
 	for {
 		lines, result := helpers.reader_read_chunk(reader)
@@ -32,13 +42,10 @@ create_product :: proc(reader: ^helpers.AOCFileReader) -> (int, bool) {
 	}
 
 	// translate the map into a slice
-	Entry :: struct { key: int, value: int }
 	sliced_histo := make([dynamic]Entry, 0, len(histogram))
 	defer delete(sliced_histo)
 	for k, v in histogram do append(&sliced_histo, Entry{ k, v })
-	slice.sort_by(sliced_histo[:], proc(a, b: Entry) -> bool {
-		return a.value > b.value
-	})
+	slice.sort_by(sliced_histo[:], sort_func)
 
 	// at least three keys for the elves!
 	if len(sliced_histo) < 3 do return 0, false
@@ -48,13 +55,28 @@ create_product :: proc(reader: ^helpers.AOCFileReader) -> (int, bool) {
 
 
 main :: proc() {
-	file_reader: helpers.AOCFileReader
-	error := helpers.reader_init(&file_reader, "part1_input.txt", MAX_LINES)
-	if error != helpers.AOC_File_Error.None do return
-	defer helpers.reader_destroy(&file_reader)
+	// part 1
+	{
+		file_reader: helpers.AOCFileReader
+		error := helpers.reader_init(&file_reader, "part1_input.txt", MAX_LINES)
+		if error != helpers.AOC_File_Error.None do return
+		defer helpers.reader_destroy(&file_reader)
 
-	result, ok := create_product(&file_reader)
-	if !ok do fmt.eprintfln("Something went wrong with the list.")
-	fmt.printfln("Result: %d", result)
+		result, ok := create_product(&file_reader)
+		if !ok do fmt.eprintfln("Something went wrong with the list.")
+		fmt.printfln("Gizmos, Contraptions, and Apparatuses: %d", result)
+	}
+
+	// part 2
+	{
+		file_reader: helpers.AOCFileReader
+		error := helpers.reader_init(&file_reader, "part1_input.txt", MAX_LINES)
+		if error != helpers.AOC_File_Error.None do return
+		defer helpers.reader_destroy(&file_reader)
+
+		result, ok := create_product(&file_reader, false)
+		if !ok do fmt.eprintfln("Something went wrong with the list.")
+		fmt.printfln("Thingamabobs, Thingamajigs, and Screw: %d", result)
+	}
 	return
 }
