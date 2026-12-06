@@ -1,5 +1,6 @@
 package helpers
 
+import "core:unicode/utf8"
 import "core:os"
 import "core:bufio"
 import "core:strings"
@@ -22,19 +23,31 @@ AOCFileReader :: struct {
 	max_lines: int,
 }
 
-reader_init :: proc(reader: ^AOCFileReader, path: string, max_lines: int, allocator := context.allocator) -> AOC_File_Error {
+reader_init :: proc(reader: ^AOCFileReader, path: string, max_lines: int, split_on_runes: bool = false, allocator := context.allocator) -> AOC_File_Error {
 	if max_lines == 0 do return .Chunk_Size_Zero
 	reader.max_lines = max_lines
 	file, err := os.open(path)
 	if err != nil do return .Reader_Open_Failed
 	reader.file = file
 	bufio.scanner_init(&reader.scanner, os.to_reader(reader.file), allocator)
+	reader.scanner.split = split_on_runes ? bufio.scan_runes : bufio.scan_lines
 	return .None
 }
 
 reader_destroy :: proc(reader: ^AOCFileReader) {
 	bufio.scanner_destroy(&reader.scanner)
 	if (reader.file != nil) { os.close(reader.file)}
+}
+
+reader_read_next_rune :: proc(reader: ^AOCFileReader, allocater := context.allocator) -> (next_rune: rune, error: AOC_File_Error) {
+	if reader == nil do return 'a', .Scan_Failed
+	if reader.scanner.split != bufio.scan_runes do return 'a', .Scan_Failed
+	if !bufio.scanner_scan(&reader.scanner) do return 'a', .EOF
+
+	// we have a rune, so do the string -> rune dance
+	text := bufio.scanner_text(&reader.scanner)
+	r, err := utf8.decode_rune_in_string(text)
+	return r, .None
 }
 
 reader_read_chunk :: proc(reader: ^AOCFileReader, allocator := context.allocator) -> (lines: [dynamic]string, error: AOC_File_Error) {
