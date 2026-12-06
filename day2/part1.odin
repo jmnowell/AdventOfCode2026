@@ -1,13 +1,12 @@
 package main
 
-import "core:rexcode/isa/mos6502/tablegen"
-import "core:rexcode/isa/mos6502/tablegen/generated"
 import "core:unicode"
 import "core:fmt"
 import "core:slice"
 import "core:strings"
 import "core:strconv"
 import "../helpers"
+import "core:testing"
 
 Navigation :: struct {
 	waypoints: string,
@@ -60,7 +59,6 @@ nav_next_point :: proc(nav: ^Navigation, next: rune) -> bool {
 		// advance to the next index
 		nav.current_point_index += 1
 		nav.total_steps_taken += 1
-		fmt.printfln("Going to %c.  Step Count: %d", next_upper, nav.total_steps_taken)
 
 		// handle end of string
 		if (nav.current_point_index >= nav.waypoints_len) do nav.current_point_index = 0
@@ -78,18 +76,91 @@ main :: proc() {
 	}
 	defer nav_destroy(&nav)
 
-	// silly test
-	test_path1: string = "roygbv"	// expected value: 11
-	test_path2: string = "vbgyor"	// expected value: 30
-	test_path3: string = "vvvvvv"	// expected value: 35
+	reader: helpers.AOCFileReader
+	reader_open_err := helpers.reader_init(&reader, "part1_input.txt", 1, true)
+	if  reader_open_err != helpers.AOC_File_Error.None {
+		fmt.eprintfln("Could not open file reader. Aborting")
+		return
+	}
+	defer helpers.reader_destroy(&reader)
 
-	for p in test_path2 {
+	for {
+		r, err := helpers.reader_read_next_rune(&reader)
+		if err == .EOF || unicode.is_space(r) do break
+		if err == .Scan_Failed {
+			fmt.eprintfln("Error scanning the file %s. Aborting", "part1_input.txt")
+			return
+		}
+
+		// valid rune do the thing
+		if !nav_next_point(&nav, r) {
+			fmt.eprintfln("Error navigating.  Aborting")
+			return
+		}
+	}
+
+	fmt.printfln("Total distance traveled: %d", nav.total_steps_taken)
+}
+
+// unit tests, based on provided values in puzzle
+@(test)
+navigate_roygbv :: proc(t: ^testing.T) {
+	nav: Navigation
+	if !nav_init(&nav, "roygbv", 'r') {
+		fmt.eprintfln("Could not create nav map. Aborting")
+		return
+	}
+	defer nav_destroy(&nav)
+
+	test_path: string = "roygbv" // expected value: 11
+	for p in test_path {
 		if !nav_next_point(&nav, p) {
 			fmt.eprintfln("Error navigating.  Aborting")
 			return
 		}
-		fmt.printfln("Steps taken after %c: %d", p, nav.total_steps_taken)
 	}
 
-	fmt.printfln("Total distance traveled: %d", nav.total_steps_taken)
+	testing.expect_value(t, 11, nav.total_steps_taken)
+}
+
+@(test)
+navigate_vbgyor :: proc(t: ^testing.T) {
+	nav: Navigation
+	if !nav_init(&nav, "roygbv", 'r') {
+		fmt.eprintfln("Could not create nav map. Aborting")
+		return
+	}
+	defer nav_destroy(&nav)
+
+	test_path: string = "vbgyor" // expected value: 30
+
+	for p in test_path {
+		if !nav_next_point(&nav, p) {
+			fmt.eprintfln("Error navigating.  Aborting")
+			return
+		}
+	}
+
+	testing.expect_value(t, 30, nav.total_steps_taken)
+}
+
+@(test)
+navigate_vvvvv :: proc(t: ^testing.T) {
+	nav: Navigation
+	if !nav_init(&nav, "roygbv", 'r') {
+		fmt.eprintfln("Could not create nav map. Aborting")
+		return
+	}
+	defer nav_destroy(&nav)
+
+	test_path: string = "vvvvvv" // expected value: 30
+
+	for p in test_path {
+		if !nav_next_point(&nav, p) {
+			fmt.eprintfln("Error navigating.  Aborting")
+			return
+		}
+	}
+
+	testing.expect_value(t, 35, nav.total_steps_taken)
 }
